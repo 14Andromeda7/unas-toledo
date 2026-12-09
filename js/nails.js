@@ -121,6 +121,7 @@ void main(){
   float nz=sqrt(max(.05,1.-dot(n,n)));
   vec3 N=normalize(vec3(cr*n.x+sr*n.y,-sr*n.x+cr*n.y,nz));
   vec2 r=2.*N.z*N.xy-li*vec2(.55,.4);
+  if(B>0.)r=mix(r,2.*nz*n-li*vec2(.55,.4),.6); // en la mano: el reflejo sigue a la uña, así siempre se ve el brillo
   float diff=clamp(dot(N,normalize(vec3(-.45+li.x*.4,.6+li.y*.3,.8))),0.,1.);
   float s1=box(r,vec2(-.58,.2),vec2(.15,.5),B>0.?.07:.035)*gain;
   float s2=box(r,vec2(.86,.05),vec2(.06,.62),.05)*gain;

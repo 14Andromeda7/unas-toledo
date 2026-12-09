@@ -113,7 +113,7 @@ window.Probador = (() => {
       if (Math.hypot(g.x - fr.x, g.y - fr.y) < .1 * p.ln && i) break;
       fr = { x: g.x, y: g.y, th: p.th + clamp(wrap(g.th - p.th), -.5, .5), ln: p.ln };
     }
-    if (!g || Math.abs(wrap(g.th - p.th)) > .7 || Math.hypot(g.x - p.x, g.y - p.y) > .7 * p.ln) return null;
+    if (!g || Math.abs(wrap(g.th - p.th)) > .75 || Math.hypot(g.x - p.x, g.y - p.y) > .8 * p.ln) return null;
     return { ...p, ...g };
   }
 
@@ -140,7 +140,8 @@ window.Probador = (() => {
   /* ---------- estado ---------- */
   const cv = $('mirror'), ctx = cv.getContext('2d', { alpha: false }), src = document.createElement('canvas'), sx = src.getContext('2d', { alpha: false, willReadFrequently: true });
   const video = document.createElement('video'); video.playsInline = true; video.muted = true;
-  let tipShown = false, tick = 0, netMs = 0, mode = 'idle', stream = null, face = 'environment', spec = () => ({}), tracks = [], photo = null, onscreen = true, size = 1, shift = 0, token = 0, pick = () => {}, moved = {};
+  const det = document.createElement('canvas'), dx = det.getContext('2d'); let liveFix = '';
+  let lastT = 0, frameMs = 0, lite = false, tipShown = false, tick = 0, netMs = 0, mode = 'idle', stream = null, face = 'environment', spec = () => ({}), tracks = [], photo = null, onscreen = true, size = 1, shift = 0, token = 0, pick = () => {}, moved = {};
 
   const say = t => { const e = $('say'); if (e.textContent !== t) e.textContent = t; e.hidden = !t; };
   const narrow = matchMedia('(max-width:900px)');
@@ -162,38 +163,46 @@ window.Probador = (() => {
     if (narrow.matches) full(m !== 'idle' || !$('nocam').hidden && false);
     if (m === 'idle' && $('prueba').classList.contains('full')) full(false);
   }
+  // filtro "One Euro": quieto = firme, rápido = sin retraso
+  const euro = (st, v, t, mc = 1, beta = 20) => {
+    if (!st.t) { Object.assign(st, { t, v, d: 0 }); return v; }
+    const dt = Math.max(1e-3, (t - st.t) / 1000), A = c => 1 / (1 + 1 / (2 * Math.PI * c * dt));
+    const d = st.d + ((v - st.v) / dt - st.d) * A(1), c = mc + beta * Math.abs(d), o = st.v + (v - st.v) * A(c);
+    Object.assign(st, { t, v: o, d }); return o;
+  };
   function nailsOf(r, W, H, still) {
-    const out = [], L = r && r.multiHandLandmarks || [];
-    L.forEach((lm, h) => {
+    const out = [], L = r && r.multiHandLandmarks || [], now = performance.now();
+    L.forEach((lm0, h) => {
       const sg = r.multiHandedness[h].label === 'Left' ? -1 : 1;
-      let tr = still ? null : tracks.find(t => !t.used && Math.hypot(t.x - lm[9].x, t.y - lm[9].y) < .25);
-      if (!tr) { tr = { f: [], miss: [] }; if (!still) tracks.push(tr); }
-      tr.used = true; tr.x = lm[9].x; tr.y = lm[9].y; tr.age = 0;
+      let tr = still ? null : tracks.find(t => !t.used && Math.hypot(t.x - lm0[9].x, t.y - lm0[9].y) < .25);
+      if (!tr) { tr = { f: [], miss: [], ef: [], of: [] }; if (!still) tracks.push(tr); }
+      tr.used = true; tr.x = lm0[9].x; tr.y = lm0[9].y; tr.age = 0;
+      // puntos de la mano suavizados
+      const lm = still ? lm0 : lm0.map((q, i) => { const e = tr.ef[i] = tr.ef[i] || [{}, {}, {}]; return { x: euro(e[0], q.x, now), y: euro(e[1], q.y, now), z: euro(e[2], q.z, now, .8, 4) }; });
       for (let k = 0; k < 5; k++) {
         const p = place(lm, W, H, sg, k), tip = lm[FING[k][1]], old = tr.f[k];
-        const off = tip.x < -.01 || tip.x > 1.01 || tip.y < -.01 || tip.y > 1.01 || p.ln < 9 || p.vis < (old ? -.15 : 0);
-        // en vivo, si el equipo va lento, cada uña se revisa con la red un cuadro sí y uno no
-        const stride = !still && netMs > 4.5 ? 2 : 1;
-        if (old && !off && (tick + k) % stride) { const d = { ...old, x: old.x + (p.x - old.px), y: old.y + (p.y - old.py), px: p.x, py: p.y }; tr.f[k] = d; out.push({ k, g: d }); continue; }
+        const off = tip.x < -.01 || tip.x > 1.01 || tip.y < -.01 || tip.y > 1.01 || p.ln < 8 || p.vis < (old ? -.2 : -.08);
+        const C = Math.cos(p.th), S = Math.sin(p.th);
+        // la uña se guarda como desplazamiento respecto al dedo, y ese desplazamiento casi no cambia
+        const fromOff = o => ({ ...o, x: p.x + (o.a * C - o.b * S) * p.ln, y: p.y + (o.a * S + o.b * C) * p.ln, th: p.th + o.dth, hw: o.rw * p.palm, hl: o.rl * p.palm, px: p.x, py: p.y });
+        const stride = !still && netMs > 4.5 ? 2 : 1; // en un equipo lento, la red revisa cada uña un cuadro sí y uno no
+        if (old && !off && (tick + k) % stride) { const d = fromOff(old); tr.f[k] = d; out.push({ k, g: d }); continue; }
         const t0 = performance.now();
         let g = off ? null : nail(src, p, old, still ? 3 : old ? 1 : 2);
         if (!still) netMs = netMs * .9 + (performance.now() - t0) * .1;
-        if (!g || g.conf < (old ? .45 : .55)) { // la red no ve la uña: aguanta unos cuadros y luego la quita
+        if (!g || g.conf < (old ? .4 : .48)) { // la red no ve la uña: aguanta unos cuadros y luego la quita
           tr.miss[k] = (tr.miss[k] || 0) + 1;
-          if (old && tr.miss[k] < 4 && !off) { const d = { ...old, x: old.x + (p.x - old.px), y: old.y + (p.y - old.py), px: p.x, py: p.y }; tr.f[k] = d; out.push({ k, g: d }); } else tr.f[k] = null;
+          if (old && tr.miss[k] < 4 && !off) { const d = fromOff(old); tr.f[k] = d; out.push({ k, g: d }); } else tr.f[k] = null;
           continue;
         }
         tr.miss[k] = 0;
-        // tamaño estable: la proporción uña/mano casi no cambia
-        const rw = g.hw / p.palm, rl = g.hl / p.palm;
-        if (old) {
-          const sp = Math.hypot(g.x - old.x, g.y - old.y) / p.ln, a = clamp(.3 + sp * 3, .3, 1), b = .12;
-          g = { ...g, x: old.x + (g.x - old.x) * a, y: old.y + (g.y - old.y) * a, th: old.th + wrap(g.th - old.th) * a,
-            rw: old.rw + (rw - old.rw) * b, rl: old.rl + (rl - old.rl) * (b + .1), skin: old.skin.map((v, i) => v + (g.skin[i] - v) * .15),
-            gr: old.gr.map((v, i) => v + (g.gr[i] - v) * .2), nx: old.nx + (g.nx - old.nx) * .3, sy: old.sy + (g.sy - old.sy) * .3 };
-        } else g = { ...g, rw, rl, skin: g.skin || [.6, .5, .45] };
-        g.hw = g.rw * p.palm; g.hl = g.rl * p.palm; g.px = p.x; g.py = p.y;
-        tr.f[k] = g; out.push({ k, g });
+        const dx = g.x - p.x, dy = g.y - p.y;
+        const o = { a: (dx * C + dy * S) / p.ln, b: (-dx * S + dy * C) / p.ln, dth: wrap(g.th - p.th), rw: g.hw / p.palm, rl: g.hl / p.palm };
+        if (old) { const m = (u, v, k2) => u + (v - u) * k2; // promedio lento: el dedo ya trae el movimiento
+          for (const [key, k2] of [['a', .2], ['b', .2], ['dth', .2], ['rw', .1], ['rl', .15]]) o[key] = m(old[key], o[key], k2);
+          g = { ...g, skin: old.skin.map((v, i) => v + (g.skin[i] - v) * .15), gr: old.gr.map((v, i) => v + (g.gr[i] - v) * .2), nx: old.nx + (g.nx - old.nx) * .3, sy: old.sy + (g.sy - old.sy) * .3 };
+        } else g = { ...g, skin: g.skin || [.6, .5, .45] };
+        g = fromOff({ ...g, ...o }); tr.f[k] = g; out.push({ k, g });
       }
     });
     tick++;
@@ -231,6 +240,11 @@ window.Probador = (() => {
       const small = list.every(o => o.g.hw * 2 < W * .018);
       return say(small ? 'Acerca un poco la mano a la cámara' : '');
     }
+    const lum = (() => { lx.drawImage(src, 0, 0, 24, 18); const d = lx.getImageData(0, 0, 24, 18).data; let m = 0, hi = 0; for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 765; m += l; hi += l > .93; } return [m / 432, hi / 432]; })();
+    if (!(r && r.multiHandLandmarks && r.multiHandLandmarks.length)) {
+      if (lum[0] < .18) return say('Está muy oscuro. Busca más luz o enciende una lámpara');
+      if (lum[1] > .35) return say('Hay mucha luz detrás de tu mano. Voltéate o aléjate de la ventana');
+    }
     say(r && r.multiHandLandmarks && r.multiHandLandmarks.length ? 'Voltea la mano para ver tus uñas' : mode === 'photo' ? 'No encontramos tu mano. Prueba con otra foto, con buena luz y toda la mano a la vista' : 'Pon tu mano frente a la cámara, con los dedos separados');
   }
 
@@ -238,9 +252,15 @@ window.Probador = (() => {
     while (id === token && mode === 'live') {
       if (!onscreen || document.hidden || video.readyState < 2) { await new Promise(r => setTimeout(r, 120)); continue; }
       const W = video.videoWidth, H = video.videoHeight; dims(W, H); sx.drawImage(video, 0, 0, W, H);
-      try { await hands.send({ image: src }); } catch (e) { say('Se detuvo el probador. Ciérralo y ábrelo otra vez'); return; }
+      if (!(tick % 20)) liveFix = fix(src);
+      let feed = src;
+      if (liveFix) { if (det.width !== W || det.height !== H) { det.width = W; det.height = H; } dx.filter = liveFix; dx.drawImage(src, 0, 0); dx.filter = 'none'; feed = det; }
+      try { await hands.send({ image: feed }); } catch (e) { say('Se detuvo el probador. Ciérralo y ábrelo otra vez'); return; }
       if (id !== token) return;
       const list = nailsOf(got, W, H, false); paint(list); hint(list, got, W);
+      // si el teléfono va lento, cambia solo a un modelo de mano más ligero
+      const ft = performance.now() - (lastT || performance.now()); lastT = performance.now(); frameMs = frameMs ? frameMs * .93 + ft * .07 : ft;
+      if (!lite && tick > 40 && frameMs > 120) { lite = true; hands.setOptions({ modelComplexity: 0 }); }
       if (list.length && !tipShown) { tipShown = true; $('tip').hidden = false; setTimeout(() => { $('tip').hidden = true; }, 3800); }
       await new Promise(r => requestAnimationFrame(r));
     }
@@ -269,15 +289,25 @@ window.Probador = (() => {
   // busca la mano; si no aparece, prueba con margen alrededor y de cabeza (fotos muy cercanas o giradas)
   async function find() {
     const W = src.width, H = src.height, t = document.createElement('canvas'), x = t.getContext('2d');
-    for (const [pad, rot] of [[0, 0], [.35, 0], [0, 1], [.35, 1], [.9, 0]]) {
+    const fx = fix(src), tries = fx ? [[0, 0, ''], [0, 0, fx], [.35, 0, fx], [0, 0, fx + ' blur(1.5px)'], [0, 1, fx], [.35, 1, ''], [.9, 0, fx]]
+      : [[0, 0, ''], [.35, 0, ''], [0, 0, 'blur(1.5px)'], [0, 1, ''], [.35, 1, ''], [.9, 0, '']];
+    for (const [pad, rot, flt] of tries) {
       const px = Math.round(W * pad), py = Math.round(H * pad), w = t.width = W + 2 * px, h = t.height = H + 2 * py;
-      x.fillStyle = '#8a8a8a'; x.fillRect(0, 0, w, h); if (rot) { x.translate(w, h); x.rotate(Math.PI); } x.drawImage(src, px, py);
+      x.fillStyle = '#8a8a8a'; x.fillRect(0, 0, w, h); if (rot) { x.translate(w, h); x.rotate(Math.PI); } x.filter = flt || 'none'; x.drawImage(src, px, py); x.filter = 'none';
       got = null; hands.reset(); await hands.send({ image: t });
       if (!got || !got.multiHandLandmarks.length) continue;
       got = { multiHandedness: got.multiHandedness, multiHandLandmarks: got.multiHandLandmarks.map(l => l.map(p => {
         const u = rot ? 1 - p.x : p.x, v = rot ? 1 - p.y : p.y; return { x: (u * w - px) / W, y: (v * h - py) / H, z: p.z * w / W }; })) };
       return;
     }
+  }
+  // corrige exposición y contraste para que el detector encuentre la mano con poca luz o a contraluz
+  function fix(img) {
+    lx.drawImage(img, 0, 0, 24, 18); const d = lx.getImageData(0, 0, 24, 18).data; let m = 0, q = 0;
+    for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 765; m += l; q += l * l; }
+    m /= 432; const sd = Math.sqrt(Math.max(0, q / 432 - m * m));
+    const b = clamp(.5 / Math.max(m, .05), .75, 3.2), c = clamp(.2 / Math.max(sd, .04), .9, 1.8);
+    return Math.abs(b - 1) < .12 && Math.abs(c - 1) < .12 ? '' : `brightness(${b.toFixed(2)}) contrast(${c.toFixed(2)})`;
   }
   async function still(source) { // una foto (archivo) o el cuadro actual de la cámara
     const fromCam = !(source instanceof Blob); let img = source;
