@@ -2,7 +2,7 @@
 <html lang="es-MX">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Uñas Toledo, Pachuca</title>
 <meta name="claude:search" content="Sitio web de Uñas Toledo, salón de uñas en Pachuca. Tiene un probador virtual que dibuja las uñas sobre la mano con la cámara o una foto, un diseñador con precio estimado, ideas de sets, servicios, opiniones y cita por WhatsApp. La portada es un abanico de uñas que pinta la página con el color elegido. También: nail salon, virtual nail try-on, manicure.">
 <meta name="description" content="Uñas Toledo, salón de uñas en Plaza Toledo, Pachuca. Pruébate diseños con la cámara, mira cuánto costarían y pide tu cita. Abierto todos los días de 8 a 8.">
@@ -36,7 +36,7 @@
   <h1><span>Pruébate las uñas</span> <span>antes de venir</span></h1>
   <p class="sub">Pon tu mano frente a la cámara, arma tu diseño uña por uña y mira cómo te queda. Si te gusta, pide tu cita en Plaza Toledo, Pachuca.</p>
   <div class="cta">
-    <a class="btn paint" href="#prueba"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg>Probármelas ahora</a>
+    <a class="btn paint" href="#prueba" data-open><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg>Probármelas ahora</a>
     <a class="stars" href="https://maps.app.goo.gl/atzpSPgpuK9fXXXv7" target="_blank" rel="noopener"><svg class="st" viewBox="0 0 110 20" role="img" aria-label="4.5 de 5 estrellas"><defs><linearGradient id="h"><stop offset="50%" stop-color="currentColor"/><stop offset="50%" stop-color="currentColor" stop-opacity=".25"/></linearGradient></defs><path transform="translate(0 0)" fill="currentColor" d="M10 1l2.700 5.800 6.300.800-4.600 4.400 1.200 6.300L10 15.200l-5.600 3.100 1.200-6.300L1 7.600l6.300-.800z"/><path transform="translate(22 0)" fill="currentColor" d="M10 1l2.700 5.800 6.300.800-4.600 4.400 1.200 6.300L10 15.200l-5.600 3.100 1.200-6.300L1 7.600l6.300-.800z"/><path transform="translate(44 0)" fill="currentColor" d="M10 1l2.700 5.800 6.300.800-4.600 4.400 1.200 6.300L10 15.200l-5.600 3.100 1.200-6.300L1 7.600l6.300-.800z"/><path transform="translate(66 0)" fill="currentColor" d="M10 1l2.700 5.800 6.300.800-4.600 4.400 1.200 6.300L10 15.200l-5.600 3.100 1.200-6.300L1 7.600l6.300-.800z"/><path transform="translate(88 0)" fill="url(#h)" d="M10 1l2.700 5.800 6.300.800-4.600 4.400 1.200 6.300L10 15.200l-5.600 3.100 1.200-6.300L1 7.600l6.300-.800z"/></svg><span><b>4.5</b> en Google, 56 opiniones</span></a>
   </div>
   <div class="fan" id="fan" role="group" aria-label="Muestras de color">
@@ -57,10 +57,16 @@
         <p id="nocam" role="alert" hidden></p>
       </div>
       <p class="say" id="say" role="status" hidden></p>
+      <p class="tip" id="tip" hidden>Toca una uña para cambiarla sola</p>
+      <button type="button" class="chip" id="editing" hidden></button>
+      <div class="shoot">
+        <button type="button" class="again" id="again" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg>Otra vez</button>
+        <button type="button" class="again share" id="share2" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Compartir</button>
+        <button type="button" class="shutter" id="shoot" aria-label="Tomar foto" hidden></button>
+      </div>
       <div class="tools">
-        <button type="button" id="snap" aria-label="Congelar la imagen para personalizar con calma" title="Congelar imagen" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg></button>
         <button type="button" id="flip" aria-label="Cambiar de cámara" title="Cambiar de cámara" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 3v5h-5M20 15a8 8 0 0 1-14 3l-2-2M4 21v-5h5"/></svg></button>
-        <button type="button" id="save" aria-label="Guardar foto" title="Guardar foto" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+        <button type="button" id="save" aria-label="Guardar o compartir foto" title="Guardar o compartir" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
         <button type="button" id="stop" aria-label="Cerrar probador" title="Cerrar probador" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
       <div class="filters" id="filters" role="group" aria-label="Ideas para probarte"></div>
@@ -70,16 +76,20 @@
       <p class="lead">Enseña el dorso de la mano, con buena luz. Toca una uña para cambiarla sola, o personaliza todas a la vez.</p>
       <fieldset class="who"><legend>¿Qué uña cambias?</legend><div class="opts" id="o-who"></div></fieldset>
       <div class="tabs" role="tablist" aria-label="Qué personalizar">
+        <button type="button" role="tab" id="t-ideas" aria-controls="p-ideas" aria-selected="false" tabindex="-1" hidden>Ideas</button>
         <button type="button" role="tab" id="t-color" aria-controls="p-color" aria-selected="true">Color</button>
         <button type="button" role="tab" id="t-diseno" aria-controls="p-diseno" aria-selected="false" tabindex="-1">Diseño</button>
+        <button type="button" role="tab" id="t-extra" aria-controls="p-extra" aria-selected="false" tabindex="-1">Detalles</button>
         <button type="button" role="tab" id="t-acabado" aria-controls="p-acabado" aria-selected="false" tabindex="-1">Acabado</button>
-        <button type="button" role="tab" id="t-forma" aria-controls="p-forma" aria-selected="false" tabindex="-1">Forma y largo</button>
+        <button type="button" role="tab" id="t-forma" aria-controls="p-forma" aria-selected="false" tabindex="-1">Forma</button>
       </div>
+      <div class="pane" role="tabpanel" id="p-ideas" aria-labelledby="t-ideas" hidden></div>
       <div class="pane" role="tabpanel" id="p-color" aria-labelledby="t-color">
         <fieldset><legend>Color: <span class="pick" id="n-color"></span></legend><div class="opts" id="o-color"></div></fieldset>
         <fieldset id="f-color2"><legend>Color del diseño: <span class="pick" id="n-color2"></span></legend><div class="opts" id="o-color2"></div></fieldset>
       </div>
-      <div class="pane" role="tabpanel" id="p-diseno" aria-labelledby="t-diseno" hidden><fieldset><legend class="vh">Diseño</legend><div class="opts" id="o-diseno"></div></fieldset><fieldset><legend>Detalle extra</legend><div class="opts" id="o-extra"></div></fieldset></div>
+      <div class="pane" role="tabpanel" id="p-diseno" aria-labelledby="t-diseno" hidden><fieldset><legend class="vh">Diseño</legend><div class="opts" id="o-diseno"></div></fieldset></div>
+      <div class="pane" role="tabpanel" id="p-extra" aria-labelledby="t-extra" hidden><fieldset><legend class="vh">Detalles</legend><div class="opts" id="o-extra"></div></fieldset></div>
       <div class="pane" role="tabpanel" id="p-acabado" aria-labelledby="t-acabado" hidden><fieldset><legend class="vh">Acabado</legend><div class="opts" id="o-acabado"></div></fieldset></div>
       <div class="pane" role="tabpanel" id="p-forma" aria-labelledby="t-forma" hidden>
         <fieldset><legend>Forma <span class="pick">(todas las uñas)</span></legend><div class="opts" id="o-forma"></div></fieldset>
@@ -96,7 +106,7 @@
         <p class="desc" id="desc"></p>
         <p class="ex">Precio de ejemplo</p>
       </div>
-      <div class="foot"><a class="btn" href="#cita" data-useset>Agendar este diseño</a><button class="link" type="button" id="rand">Sorpréndeme</button><button class="link" type="button" id="share" hidden>Copiar enlace</button></div>
+      <div class="foot"><a class="btn" href="#cita" data-useset>Agendar este diseño<span class="fp" data-price></span></a><button class="link" type="button" id="rand">Sorpréndeme</button><button class="link" type="button" id="share" hidden>Copiar enlace</button></div>
       <p class="priv">Tu imagen no sale de tu teléfono ni se guarda.</p>
     </form>
   </div>

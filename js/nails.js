@@ -163,6 +163,11 @@ void main(){
   if(B>0.){
     o*=1.+clamp(dot(grd,vec2(q,(y-B*.5)/max(B,1.)))*.6,-.22,.22);
     float sk=(1.-smoothstep(.0,.1,d))*(1.-smoothstep(.15,.6,y));o=mix(o,o*.75,sk*.6); // la cutícula tapa apenas la base
+    float rim=1.-smoothstep(.0,.045,d);                       // grosor del producto en el contorno
+    o=mix(o,o*.8,rim*.55*smoothstep(.2,.6,y));
+    float fe=(1.-smoothstep(.0,.03,d))*smoothstep(L-.45,L-.12,y)*step(B*1.1,L); // borde libre: grosor del gel solo en la punta
+    o=mix(o,mix(o,vec3(1.),.22)+.03,fe*.6*(1.-gem));
+    o=mix(o,o*.9+.06*spc,(1.-smoothstep(.0,.5,y))*.35);     // en la base, el gel deja ver un poco la uña natural
     o+=(h1(gl_FragCoord.xy+sd)-.5)*.035;
   }
   o=clamp(o*amb,0.,1.);

@@ -130,6 +130,8 @@ function drawMinis() { // cada opción se ve con los colores de la uña que est�
 new ResizeObserver(drawMinis).observe($('lab'));
 
 const root = document.documentElement.style;
+function editing() { const c = $('editing'); c.hidden = E === 'all' || $('booth').dataset.mode === 'idle'; if (!c.hidden) c.textContent = `Cambiando: ${DEDOS[E].toLowerCase()} ✕`; }
+$('editing').onclick = () => { E = 'all'; sync(false); };
 function sync(save = true) {
   const k = E === 'all' ? 2 : E, x = S.n[k], c = col(S.n[2].c), q = quote(S), set = (n, v) => { const i = document.querySelector(`#lab input[type=radio][name="${n}"][value="${v}"]`); if (i) i.checked = true; else document.querySelectorAll(`#lab input[type=radio][name="${n}"]`).forEach(i => { i.checked = false; }); };
   set('who', E); set('forma', S.forma); set('largo', S.largo); set('c', x.c); set('c2', x.c2); set('a', x.a); set('d', x.d); set('x', x.x);
@@ -138,10 +140,10 @@ function sync(save = true) {
   tips.forEach(t => t.b.setAttribute('aria-pressed', S.n.every(y => y.c === t.b.dataset.color)));
   $('tone').textContent = c.n; $('n-color').textContent = col(x.c).n + (E === 'all' ? '' : ` (${DEDOS[E].toLowerCase()})`); $('n-color2').textContent = col(x.c2).n;
   $('f-color2').hidden = !TWO.includes(x.d) && !(E === 'all' && S.n.some(y => TWO.includes(y.d)));
-  $('desc').textContent = words(S); $('price').textContent = money(q.p); $('time').textContent = 'Unas ' + mins(q.t);
+  $('desc').textContent = words(S); $('price').textContent = money(q.p); document.querySelectorAll('[data-price]').forEach(e => { e.textContent = money(q.p); }); $('time').textContent = 'Unas ' + mins(q.t);
   $('opt-set').textContent = `Mi diseño: ${by(D.formas, S.forma)[1].toLowerCase()} ${c.n.toLowerCase()}, ${money(q.p)}`;
   if (save) try { localStorage.setItem('toledo-set2', JSON.stringify(S)); } catch (e) {}
-  dirty.float = true; kick(); compose(); marks(); drawMinis(); Probador.redo();
+  dirty.float = true; kick(); compose(); marks(); drawMinis(); editing(); Probador.redo();
 }
 function change(name, value) {
   if (name === 'who') { E = value === 'all' ? 'all' : +value; return sync(false); }
@@ -154,7 +156,7 @@ function change(name, value) {
   }
   sync();
 }
-$('lab').addEventListener('change', e => { const t = e.target; if (!t.name) return; change(t.name, t.type === 'color' ? 'x' + t.value.slice(1) : t.value); });
+$('lab').addEventListener('change', e => { const t = e.target; if (!t.name) return; try { navigator.vibrate && navigator.vibrate(8); } catch (x) {} change(t.name, t.type === 'color' ? 'x' + t.value.slice(1) : t.value); });
 $('lab').addEventListener('input', e => { const t = e.target; if (t.type === 'color') change(t.name, 'x' + t.value.slice(1)); });
 $('lab').addEventListener('submit', e => e.preventDefault());
 // pestañas
@@ -168,7 +170,7 @@ $('rand').onclick = () => {
   S = { forma: r(D.formas), largo: r(D.largos.slice(1)), n: [0, 1, 2, 3, 4].map(k => nail(c, c2, a, !accent || k === 3 ? d : 'liso', k === 3 ? x : 'nada')) }; E = 'all';
   sync();
 };
-document.querySelectorAll('[data-useset]').forEach(a => a.addEventListener('click', () => { $('serv').value = 'set'; compose(); }));
+document.querySelectorAll('[data-useset]').forEach(a => a.addEventListener('click', () => { $('serv').value = 'set'; compose(); if ($('prueba').classList.contains('full')) $('stop').click(); }));
 if (D.url) { $('share').hidden = false; $('share').onclick = async () => { try { await navigator.clipboard.writeText(link(S)); $('share').textContent = 'Enlace copiado'; } catch (e) { $('share').textContent = 'No se pudo copiar'; } setTimeout(() => { $('share').textContent = 'Copiar enlace'; }, 2500); }; }
 
 /* ---------- ideas ---------- */
@@ -198,7 +200,10 @@ const paintDots = new ResizeObserver(es => es.forEach(({ target: c }) => {
 }));
 dots.forEach(b => { paintDots.observe(b.firstChild); b.onclick = () => { S = copy(sets[b.dataset.i].s); E = 'all'; sync(); b.scrollIntoView({ behavior: glide, inline: 'center', block: 'nearest' }); }; });
 function marks() { dots.forEach(b => b.setAttribute('aria-pressed', code(sets[b.dataset.i].s) === code(S))); }
-Probador.use(() => spec(S), k => { E = k; sync(false); tab(tabs[0]); });
+Probador.use(() => spec(S), k => { E = k; sync(false); if (!$('prueba').classList.contains('full')) tab(tabs[1]); else if ($('t-ideas').getAttribute('aria-selected') === 'true') tab(tabs[1]); });
+Probador.full(on => { tab(on ? tabs[0] : tabs[1]); drawMinis(); });
+// en el celular, el botón de la portada abre la cámara de una vez
+document.querySelectorAll('[data-open]').forEach(a => a.addEventListener('click', e => { if (matchMedia('(max-width:900px)').matches) { e.preventDefault(); Probador.open(); } }));
 
 /* ---------- cita ---------- */
 const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], FULL = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];

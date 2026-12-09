@@ -140,13 +140,27 @@ window.Probador = (() => {
   /* ---------- estado ---------- */
   const cv = $('mirror'), ctx = cv.getContext('2d', { alpha: false }), src = document.createElement('canvas'), sx = src.getContext('2d', { alpha: false, willReadFrequently: true });
   const video = document.createElement('video'); video.playsInline = true; video.muted = true;
-  let tick = 0, netMs = 0, mode = 'idle', stream = null, face = 'environment', spec = () => ({}), tracks = [], photo = null, onscreen = true, size = 1, shift = 0, token = 0, pick = () => {}, moved = {};
+  let tipShown = false, tick = 0, netMs = 0, mode = 'idle', stream = null, face = 'environment', spec = () => ({}), tracks = [], photo = null, onscreen = true, size = 1, shift = 0, token = 0, pick = () => {}, moved = {};
 
   const say = t => { const e = $('say'); if (e.textContent !== t) e.textContent = t; e.hidden = !t; };
+  const narrow = matchMedia('(max-width:900px)');
+  let fromLive = false;
+  function full(on) { // en el celular: pantalla completa, y el botón de atrás la cierra
+    const sec = $('prueba'), was = sec.classList.contains('full'); if (on === was) return;
+    sec.classList.toggle('full', on); document.documentElement.classList.toggle('lock', on);
+    const f = $('filters'); (on ? $('p-ideas') : $('booth')).append(f); $('t-ideas').hidden = !on;
+    if (on) { try { history.pushState({ probador: 1 }, ''); } catch (e) {} onFull(true); }
+    else { onFull(false); }
+  }
+  let onFull = () => {};
+  addEventListener('popstate', () => { if ($('prueba').classList.contains('full')) { halt(); show('idle'); say(''); } });
   function show(m) {
     mode = m; $('booth').dataset.mode = m;
-    $('flip').hidden = $('snap').hidden = m !== 'live'; $('stop').hidden = m === 'idle' || m === 'load'; $('save').hidden = m !== 'live' && m !== 'photo'; $('tune').hidden = m !== 'photo';
-    cv.classList.toggle('mir', m === 'live' && face === 'user');
+    $('flip').hidden = $('shoot').hidden = m !== 'live'; $('again').hidden = !(m === 'photo' && fromLive); $('share2').hidden = m !== 'photo';
+    $('stop').hidden = m === 'idle' || m === 'load'; $('save').hidden = m !== 'photo'; $('tune').hidden = m !== 'photo';
+    cv.classList.toggle('mir', m === 'live' && face === 'user'); cv.classList.toggle('cov', m === 'photo' && fromLive && narrow.matches);
+    if (narrow.matches) full(m !== 'idle' || !$('nocam').hidden && false);
+    if (m === 'idle' && $('prueba').classList.contains('full')) full(false);
   }
   function nailsOf(r, W, H, still) {
     const out = [], L = r && r.multiHandLandmarks || [];
@@ -227,12 +241,13 @@ window.Probador = (() => {
       try { await hands.send({ image: src }); } catch (e) { say('Se detuvo el probador. Ciérralo y ábrelo otra vez'); return; }
       if (id !== token) return;
       const list = nailsOf(got, W, H, false); paint(list); hint(list, got, W);
+      if (list.length && !tipShown) { tipShown = true; $('tip').hidden = false; setTimeout(() => { $('tip').hidden = true; }, 3800); }
       await new Promise(r => requestAnimationFrame(r));
     }
   }
   function halt() { token++; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null; tracks = []; }
   async function live(f) {
-    halt(); const id = token; if (f) face = f; show('load'); say('Pidiendo permiso para usar la cámara…'); moved = {};
+    halt(); const id = token; if (f) face = f; fromLive = false; show('load'); say('Pidiendo permiso para usar la cámara…'); moved = {};
     try {
       if (!navigator.mediaDevices) throw Error('sin camara');
       stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: face, width: { ideal: 1920 }, height: { ideal: 1080 } } });
@@ -270,7 +285,7 @@ window.Probador = (() => {
       halt(); img = new Image(); const url = URL.createObjectURL(source); img.src = url;
       try { await img.decode(); } catch (e) { show('idle'); say(''); $('nocam').hidden = false; $('nocam').textContent = 'No pudimos abrir esa imagen. Prueba con una foto JPG o PNG.'; return; } finally { URL.revokeObjectURL(url); }
     }
-    const id = token, mir = fromCam && face === 'user'; show('load'); say('Acomodando tus uñas…'); $('nocam').hidden = true; moved = {};
+    fromLive = fromCam; const id = token, mir = fromCam && face === 'user'; show('load'); say('Acomodando tus uñas…'); $('nocam').hidden = true; moved = {};
     const w0 = img.naturalWidth || img.videoWidth, h0 = img.naturalHeight || img.videoHeight, k = Math.min(1, 1600 / Math.max(w0, h0));
     dims(Math.round(w0 * k), Math.round(h0 * k)); sx.setTransform(1, 0, 0, 1, 0, 0);
     if (mir) { sx.translate(src.width, 0); sx.scale(-1, 1); } // la foto congelada queda como en el espejo
@@ -281,7 +296,7 @@ window.Probador = (() => {
     photo = { r: got, list: nailsOf(got, src.width, src.height, true) }; show('photo'); paint(photo.list); hint(photo.list, got, src.width);
   }
 
-  async function save() {
+  async function save() { // en el celular: compartir directo (WhatsApp, Instagram); si no, descargar
     const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; const x = c.getContext('2d');
     if (cv.classList.contains('mir')) { x.translate(c.width, 0); x.scale(-1, 1); } x.drawImage(cv, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0);
     const s = Math.max(26, c.width * .06); x.font = `${s}px Comforter, cursive`; x.fillStyle = '#fff'; x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = s * .3; x.textAlign = 'right';
@@ -299,7 +314,7 @@ window.Probador = (() => {
 
   /* tocar una uña la elige para personalizarla; en una foto, arrastrarla la mueve */
   let drag = null;
-  const at = e => { const r = cv.getBoundingClientRect(), k = Math.max(cv.width / r.width, cv.height / r.height), fit = mode === 'photo';
+  const at = e => { const r = cv.getBoundingClientRect(), k = Math.max(cv.width / r.width, cv.height / r.height), fit = mode === 'photo' && !cv.classList.contains('cov');
     // la foto se ve completa (contain); la cámara llena el cuadro (cover)
     const kk = fit ? k : Math.min(cv.width / r.width, cv.height / r.height), ox = (r.width * kk - cv.width) / 2, oy = (r.height * kk - cv.height) / 2;
     let x = (e.clientX - r.left) * kk - ox; if (cv.classList.contains('mir')) x = cv.width - x; return [x, (e.clientY - r.top) * kk - oy]; };
@@ -315,16 +330,17 @@ window.Probador = (() => {
 
   $('cam').onclick = () => live(matchMedia('(pointer:coarse)').matches ? 'environment' : 'user');
   $('flip').onclick = () => live(face === 'user' ? 'environment' : 'user');
-  $('snap').onclick = () => { if (mode === 'live') still(video); };
-  $('stop').onclick = () => { halt(); show('idle'); say(''); $('cam').focus(); };
-  $('save').onclick = save;
+  $('shoot').onclick = () => { if (mode !== 'live') return; cv.animate && cv.animate([{ filter: 'brightness(2.2)' }, { filter: 'none' }], 260); still(video); };
+  $('again').onclick = () => live();
+  $('stop').onclick = () => { const f = $('prueba').classList.contains('full'); halt(); show('idle'); say(''); if (f) try { history.back(); } catch (e) {} $('cam').focus(); };
+  $('save').onclick = $('share2').onclick = save;
   document.querySelectorAll('[data-photo]').forEach(i => i.addEventListener('change', () => { if (i.files[0]) still(i.files[0]); i.value = ''; }));
   const redo = () => { if (mode === 'photo' && photo) paint(photo.list); };
   $('size').oninput = e => { size = +e.target.value; redo(); }; $('shift').oninput = e => { shift = +e.target.value; redo(); };
   $('reset').onclick = () => { moved = {}; size = 1; shift = 0; $('size').value = 1; $('shift').value = 0; redo(); };
   const eye = new IntersectionObserver(e => { onscreen = e[0].isIntersecting; }); eye.observe($('booth'));
   addEventListener('pagehide', halt);
-  return { use: (f, p) => { spec = f; pick = p; }, redo, still, get mode() { return mode; }, _list: () => photo && photo.list, _seg: () => segReady.then(() => !!seg),
+  return { open: () => $('cam').click(), full: f => { onFull = f; }, use: (f, p) => { spec = f; pick = p; }, redo, still, get mode() { return mode; }, _list: () => photo && photo.list, _seg: () => segReady.then(() => !!seg),
     _mask: () => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; if (photo) paint(photo.list, c.getContext('2d'), false); return c.toDataURL('image/png'); },
     _live: () => tracks.flatMap(t => t.f.map((g, k) => g && [k, g.x, g.y, g.hw, g.hl, g.th]).filter(Boolean)) };
 })();
